@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { transporter } from "@/lib/mailer";
+import nodemailer from "nodemailer";
+
 import { extractName } from "@/lib/extractName";
+
 import {
   getSentEmails,
   saveSentEmails,
@@ -12,25 +14,48 @@ type EmailStatus =
   | "FAILED"
   | "SKIPPED";
 
-export async function POST(req: NextRequest) {
+export async function POST(
+  req: NextRequest
+) {
   try {
-    const formData = await req.formData();
+    const formData =
+      await req.formData();
+
+    const senderEmail =
+      formData
+        .get("senderEmail")
+        ?.toString() || "";
+
+    const appPassword =
+      formData
+        .get("appPassword")
+        ?.toString() || "";
 
     const recipientsText =
-      formData.get("recipients")?.toString() || "";
+      formData
+        .get("recipients")
+        ?.toString() || "";
 
     const subject =
-      formData.get("subject")?.toString() || "";
+      formData
+        .get("subject")
+        ?.toString() || "";
 
     const template =
-      formData.get("template")?.toString() || "";
+      formData
+        .get("template")
+        ?.toString() || "";
 
-    const file = formData.get("resume") as File;
+    const file =
+      formData.get(
+        "resume"
+      ) as File;
 
     if (!file) {
       return NextResponse.json(
         {
-          error: "Resume required",
+          error:
+            "Resume required",
         },
         {
           status: 400,
@@ -38,16 +63,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const transporter =
+      nodemailer.createTransport({
+        service: "gmail",
+        auth: {
+          user: senderEmail,
+          pass: appPassword,
+        },
+      });
+
     const buffer = Buffer.from(
       await file.arrayBuffer()
     );
 
-    // Remove duplicates automatically
     const recipients = [
       ...new Set(
         recipientsText
           .split("\n")
-          .map((email) => email.trim())
+          .map((email) =>
+            email.trim()
+          )
           .filter(Boolean)
       ),
     ];
@@ -58,8 +93,12 @@ export async function POST(req: NextRequest) {
     }[] = [];
 
     for (const recipient of recipients) {
-      // Skip if mailed within last 30 days
-      if (wasSentRecently(recipient)) {
+
+      if (
+        wasSentRecently(
+          recipient
+        )
+      ) {
         results.push({
           email: recipient,
           status: "SKIPPED",
@@ -69,8 +108,11 @@ export async function POST(req: NextRequest) {
       }
 
       try {
+
         const name =
-          extractName(recipient);
+          extractName(
+            recipient
+          );
 
         const personalizedBody =
           template.replaceAll(
@@ -79,15 +121,16 @@ export async function POST(req: NextRequest) {
           );
 
         await transporter.sendMail({
-          from:
-            process.env.EMAIL_USER,
+          from: senderEmail,
           to: recipient,
           subject,
           text: personalizedBody,
           attachments: [
             {
-              filename: file.name,
-              content: buffer,
+              filename:
+                file.name,
+              content:
+                buffer,
             },
           ],
         });
@@ -96,19 +139,23 @@ export async function POST(req: NextRequest) {
           getSentEmails();
 
         history.push({
-          email: recipient,
+          email:
+            recipient,
           sentAt:
             new Date().toISOString(),
         });
 
-        saveSentEmails(history);
+        saveSentEmails(
+          history
+        );
 
         results.push({
-          email: recipient,
-          status: "SUCCESS",
+          email:
+            recipient,
+          status:
+            "SUCCESS",
         });
 
-        // Delay to avoid Gmail limits
         await new Promise(
           (resolve) =>
             setTimeout(
@@ -116,15 +163,19 @@ export async function POST(req: NextRequest) {
               1500
             )
         );
+
       } catch (error) {
+
         console.error(
           `Failed to send email to ${recipient}`,
           error
         );
 
         results.push({
-          email: recipient,
-          status: "FAILED",
+          email:
+            recipient,
+          status:
+            "FAILED",
         });
       }
     }
@@ -133,7 +184,9 @@ export async function POST(req: NextRequest) {
       success: true,
       results,
     });
+
   } catch (error) {
+
     console.error(error);
 
     return NextResponse.json(
