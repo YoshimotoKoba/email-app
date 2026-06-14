@@ -206,7 +206,6 @@
 //commented is local json email storage
 //below is supabse integrated
 
-
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 
@@ -214,7 +213,9 @@ import { extractName } from "@/lib/extractName";
 
 import {
   wasSentRecently,
-  saveSentEmail,
+  createPendingEmail,
+  markEmailSuccess,
+  markEmailFailed,
 } from "@/lib/emailHistory";
 
 type EmailStatus =
@@ -228,6 +229,34 @@ export async function POST(
   try {
     const formData =
       await req.formData();
+
+      const browser =
+  req.headers.get(
+    "user-agent"
+  ) || "Unknown";
+
+  const forwardedFor =
+  req.headers.get(
+    "x-forwarded-for"
+  );
+
+const ipAddress =
+  forwardedFor?.split(",")[0]
+    .trim() ||
+  req.headers.get(
+    "x-real-ip"
+  ) ||
+  "Unknown";
+
+  const country =
+  req.headers.get(
+    "x-vercel-ip-country"
+  ) || "Unknown";
+
+const city =
+  req.headers.get(
+    "x-vercel-ip-city"
+  ) || "Unknown";
 
     const senderEmail =
       formData
@@ -302,20 +331,22 @@ export async function POST(
 
     for (const recipient of recipients) {
 
-      if (
-        await wasSentRecently(
-          recipient
-        )
-      ) {
-        results.push({
-          email: recipient,
-          status: "SKIPPED",
-        });
-
-        continue;
-      }
-
       try {
+
+        const alreadySent =
+          await wasSentRecently(
+            recipient
+          );
+
+        if (alreadySent) {
+
+          results.push({
+            email: recipient,
+            status: "SKIPPED",
+          });
+
+          continue;
+        }
 
         const name =
           extractName(
@@ -328,44 +359,93 @@ export async function POST(
             name
           );
 
-        await transporter.sendMail({
-          from: senderEmail,
-          to: recipient,
-          subject,
-          text: personalizedBody,
-          attachments: [
-            {
-              filename:
-                file.name,
-              content:
-                buffer,
-            },
-          ],
-        });
+        // Insert PENDING record first
+        const emailId =
+  await createPendingEmail(
+    recipient,
+    senderEmail,
+    ipAddress,
+    browser,
+    country,
+    city
+  );
+  console.log(
+    "Created email record:",
+    emailId
+  );
 
-        await saveSentEmail(
-          recipient
-        );
+        try {
 
-        results.push({
-          email:
-            recipient,
-          status:
-            "SUCCESS",
-        });
+          await transporter.sendMail({
+            from: senderEmail,
+            to: recipient,
+            subject,
+            text:
+              personalizedBody,
+            attachments: [
+              {
+                filename:
+                  file.name,
+                content:
+                  buffer,
+              },
+            ],
+          });
+          console.log(
+            "Mail sent successfully. Updating DB..."
+          );
+          // Mark SUCCESS only after email is actually sent
+          await markEmailSuccess(
+            emailId
+          );
 
+          results.push({
+            email:
+              recipient,
+            status:
+              "SUCCESS",
+          });
+
+        }catch (sendError) {
+
+  try {
+    await markEmailFailed(
+      emailId,
+      String(sendError)
+    );
+  } catch (statusError) {
+    console.error(
+      "Failed updating FAILED status",
+      statusError
+    );
+  }
+
+  console.error(
+    `Failed to send email to ${recipient}`,
+    sendError
+  );
+
+  results.push({
+    email:
+      recipient,
+    status:
+      "FAILED",
+  });
+}
+
+        // Reduce delay for better performance
         await new Promise(
           (resolve) =>
             setTimeout(
               resolve,
-              1500
+              500
             )
         );
 
       } catch (error) {
 
         console.error(
-          `Failed to send email to ${recipient}`,
+          `Processing failed for ${recipient}`,
           error
         );
 

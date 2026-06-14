@@ -4,7 +4,11 @@ import { useState } from "react";
 
 interface EmailResult {
   email: string;
-  status: "SUCCESS" | "FAILED" | "SKIPPED";
+  status:
+    | "SUCCESS"
+    | "FAILED"
+    | "SKIPPED"
+    | "PROCESSING";
 }
 
 export default function Home() {
@@ -79,10 +83,22 @@ export default function Home() {
       alert("Upload resume");
       return;
     }
-
     try {
+      setResults([]);
       setLoading(true);
-
+    
+      const recipientList = recipients
+        .split("\n")
+        .map((e) => e.trim())
+        .filter(Boolean);
+    
+      setResults(
+        recipientList.map((email) => ({
+          email,
+          status: "PROCESSING" as const,
+        }))
+      );
+    
       const formData = new FormData();
 
       formData.append(
@@ -331,23 +347,32 @@ XYZ`}
                 {results.map(
                   (result, index) => (
                     <div
-                      key={index}
-                      className={`p-3 rounded border ${
-                        result.status ===
-                        "SUCCESS"
-                          ? "bg-green-100"
-                          : result.status ===
-                            "FAILED"
-                          ? "bg-red-100"
-                          : "bg-yellow-100"
-                      }`}
-                    >
-                      <strong>
-                        {result.email}
-                      </strong>
-                      {" - "}
-                      {result.status}
-                    </div>
+  key={index}
+  className={`p-3 rounded border ${
+    result.status === "SUCCESS"
+      ? "bg-green-100 border-green-300"
+      : result.status === "FAILED"
+      ? "bg-red-100 border-red-300"
+      : result.status === "SKIPPED"
+      ? "bg-yellow-100 border-yellow-300"
+      : "bg-blue-100 border-blue-300"
+  }`}
+>
+  <strong>{result.email}</strong>
+  {" - "}
+
+  {result.status === "SUCCESS" &&
+    "SUCCESS"}
+
+  {result.status === "FAILED" &&
+    "FAILED"}
+
+  {result.status === "SKIPPED" &&
+    "SKIPPED"}
+
+  {result.status === "PROCESSING" &&
+    "PROCESSING"}
+</div>
                   )
                 )}
 

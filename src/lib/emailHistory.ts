@@ -73,6 +73,61 @@
 
 //commented is local json email storage
 //below is supabse integrated
+// export async function wasSentRecently(
+//   email: string
+// ): Promise<boolean> {
+
+//   const thirtyDaysAgo = new Date();
+
+//   thirtyDaysAgo.setDate(
+//     thirtyDaysAgo.getDate() - 30
+//   );
+
+//   const { data, error } =
+//     await supabase
+//       .from("sent_emails")
+//       .select("*")
+//       .eq(
+//         "email",
+//         email.toLowerCase()
+//       )
+//       .gte(
+//         "sent_at",
+//         thirtyDaysAgo.toISOString()
+//       )
+//       .limit(1);
+
+//   if (error) {
+//     console.error(error);
+//     return false;
+//   }
+
+//   return (
+//     data != null &&
+//     data.length > 0
+//   );
+// }
+
+// export async function saveSentEmail(
+//   email: string
+// ) {
+//   const { error } =
+//     await supabase
+//       .from("sent_emails")
+//       .insert([
+//         {
+//           email:
+//             email.toLowerCase(),
+//         },
+//       ]);
+
+//   if (error) {
+//     console.error(error);
+//   }
+// }
+
+
+//deployment 3
 import { supabase } from "./supabase";
 
 export async function wasSentRecently(
@@ -88,10 +143,14 @@ export async function wasSentRecently(
   const { data, error } =
     await supabase
       .from("sent_emails")
-      .select("*")
+      .select("id")
       .eq(
         "email",
         email.toLowerCase()
+      )
+      .eq(
+        "status",
+        "SUCCESS"
       )
       .gte(
         "sent_at",
@@ -100,8 +159,7 @@ export async function wasSentRecently(
       .limit(1);
 
   if (error) {
-    console.error(error);
-    return false;
+    throw error;
   }
 
   return (
@@ -109,21 +167,106 @@ export async function wasSentRecently(
     data.length > 0
   );
 }
+export async function createPendingEmail(
+  email: string,
+  senderEmail: string,
+  ipAddress: string,
+  browser: string,
+  country: string,
+  city: string
+): Promise<string> {
+  const { data, error } =
+  await supabase
+    .from("sent_emails")
+    .insert([
+      {
+        email:
+          email.toLowerCase(),
 
-export async function saveSentEmail(
-  email: string
+        sender_email:
+          senderEmail.toLowerCase(),
+
+        ip_address:
+          ipAddress,
+
+        browser:
+          browser,
+
+        country:
+          country,
+
+        city:
+          city,
+
+        status:
+          "PENDING",
+      },
+    ])
+    .select("id")
+    .single();
+      if (error || !data) {
+        throw error ?? new Error(
+          "Failed to create email record"
+        );
+      }
+      
+      return data.id;
+}
+// export async function markEmailSuccess(
+//   id: number
+// ) {
+//   const { error } =
+//     await supabase
+//       .from("sent_emails")
+//       .update({
+//         status: "SUCCESS",
+//       })
+//       .eq("id", id);
+
+//   if (error) {
+//     throw error;
+//   }
+// }
+export async function markEmailSuccess(
+  id: string
 ) {
-  const { error } =
+  console.log(
+    "Updating SUCCESS for:",
+    id,
+    typeof id
+  );
+
+  const { data, error } =
     await supabase
       .from("sent_emails")
-      .insert([
-        {
-          email:
-            email.toLowerCase(),
-        },
-      ]);
+      .update({
+        status: "SUCCESS",
+      })
+      .eq("id", id)
+      .select();
+
+  console.log(data);
 
   if (error) {
     console.error(error);
+    throw error;
+  }
+}
+export async function markEmailFailed(
+  id: string,
+  errorMessage: string
+){
+  const { error } =
+    await supabase
+      .from("sent_emails")
+      .update({
+        status: "FAILED",
+        error_message:
+          errorMessage,
+      })
+      .eq("id", id);
+
+  if (error) {
+    throw error;
   }
 }
