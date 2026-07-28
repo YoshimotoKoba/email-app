@@ -130,8 +130,48 @@
 //deployment 3
 import { supabase } from "./supabase";
 
+// export async function wasSentRecently(
+//   email: string
+// ): Promise<boolean> {
+
+//   const thirtyDaysAgo = new Date();
+
+//   thirtyDaysAgo.setDate(
+//     thirtyDaysAgo.getDate() - 30
+//   );
+
+//   const { data, error } =
+//     await supabase
+//       .from("sent_emails")
+//       .select("id")
+//       .eq(
+//         "email",
+//         email.toLowerCase()
+//       )
+//       .eq(
+//         "status",
+//         "SUCCESS"
+//       )
+//       .gte(
+//         "sent_at",
+//         thirtyDaysAgo.toISOString()
+//       )
+//       .limit(1);
+
+//   if (error) {
+//     throw error;
+//   }
+
+//   return (
+//     data != null &&
+//     data.length > 0
+//   );
+// }
+//patch 28/07/26
 export async function wasSentRecently(
-  email: string
+  email: string,
+    senderEmail: string
+
 ): Promise<boolean> {
 
   const thirtyDaysAgo = new Date();
@@ -140,23 +180,46 @@ export async function wasSentRecently(
     thirtyDaysAgo.getDate() - 30
   );
 
+  // const { data, error } =
+  //   await supabase
+  //     .from("sent_emails")
+  //     .select("id")
+  //     .eq(
+  //       "email",
+  //       email.toLowerCase()
+  //     )
+  //     .eq(
+  //       "status",
+  //       "SUCCESS"
+  //     )
+  //     .gte(
+  //       "sent_at",
+  //       thirtyDaysAgo.toISOString()
+  //     )
+  //     .limit(1);
+  
+  //based on user 28/07/26
   const { data, error } =
-    await supabase
-      .from("sent_emails")
-      .select("id")
-      .eq(
-        "email",
-        email.toLowerCase()
-      )
-      .eq(
-        "status",
-        "SUCCESS"
-      )
-      .gte(
-        "sent_at",
-        thirtyDaysAgo.toISOString()
-      )
-      .limit(1);
+  await supabase
+    .from("sent_emails")
+    .select("id")
+    .eq(
+      "email",
+      email.toLowerCase()
+    )
+    .eq(
+      "sender_email",
+      senderEmail.toLowerCase()
+    )
+    .eq(
+      "status",
+      "SUCCESS"
+    )
+    .gte(
+      "sent_at",
+      thirtyDaysAgo.toISOString()
+    )
+    .limit(1);
 
   if (error) {
     throw error;

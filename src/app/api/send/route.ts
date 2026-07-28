@@ -335,7 +335,8 @@ const city =
 
         const alreadySent =
           await wasSentRecently(
-            recipient
+            recipient,
+            senderEmail
           );
 
         if (alreadySent) {
